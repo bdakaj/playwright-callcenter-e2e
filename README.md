@@ -15,6 +15,7 @@ npm install
 npx playwright install chromium
 npm test                 # starts the app and runs the suite (about 25 s)
 npm run test:headed      # watch the agents take calls
+SLOWMO=500 npm run test:headed   # the same, slowed down to follow each step
 npm start                # just the app → http://localhost:4500
 ```
 
@@ -29,6 +30,20 @@ Open the app in two browser windows to be two agents, and place calls with `curl
 | `agent-console.spec.ts` | **Blocked microphone** keeps the agent Not ready (UI and server agree). Status locked during a call. A ringing call **survives a page reload**. Signing out removes the agent from routing. The call log updates live for other agents. |
 
 14 tests, run one at a time against one server and reset before each test. They pass consistently (`--repeat-each=3`: 42/42).
+
+## Screenshots
+
+**Two agents in one test:** Ana declined, so the call rings on Ben's console.
+
+![Two agents: Ana declined, Ben's console rings](docs/two-agents-routing.png)
+
+| Incoming call | Blocked microphone |
+|---|---|
+| ![Incoming call with Answer and Decline](docs/incoming-call.png) | ![Microphone blocked: the agent stays Not ready](docs/blocked-microphone.png) |
+
+**Playwright HTML report:** 14 passed, 0 flaky.
+
+![Playwright HTML report](docs/playwright-report.png)
 
 ## How the suite is built
 
