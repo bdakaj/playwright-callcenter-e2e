@@ -1,0 +1,23 @@
+{
+  "name": "acme-callcenter",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A small inbound call center (simulated or Twilio telephony) with a Playwright + TypeScript E2E suite.",
+  "license": "MIT",
+  "scripts": {
+    "start": "node app/server.js",
+    "test": "playwright test",
+    "test:headed": "playwright test --headed",
+    "test:ui": "playwright test --ui",
+    "report": "playwright show-report",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.60.0",
+    "@types/node": "^22.10.0",
+    "typescript": "~5.6.3"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

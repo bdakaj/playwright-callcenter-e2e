@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Acme Call Center</title>
+<link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><span class="logo" aria-hidden="true">☎</span> Acme Call Center</div>
+  <span id="modeBadge" class="badge" data-testid="mode-badge" hidden></span>
+  <div class="topbar-right" id="agentBar" hidden>
+    <span data-testid="agent-name" id="agentName"></span>
+    <span class="status" data-testid="agent-status" id="agentStatus"></span>
+    <label class="sr-only" for="statusSelect">Status</label>
+    <select id="statusSelect" data-testid="status-select">
+      <option value="available">Available</option>
+      <option value="not-ready">Not ready</option>
+    </select>
+    <button id="signOut" class="btn ghost" data-testid="sign-out">Sign out</button>
+  </div>
+</header>
+
+<main>
+  <section id="signIn" class="card narrow" data-testid="sign-in">
+    <h1>Sign in</h1>
+    <p class="dim">Pick an agent. Each browser tab is one agent.</p>
+    <div id="agentList" class="agent-list"></div>
+  </section>
+
+  <section id="console" hidden>
+    <div id="micError" class="banner error" role="alert" data-testid="mic-error" hidden>
+      Microphone access is blocked. Allow the microphone in your browser to take calls.
+    </div>
+    <div id="notice" class="banner" role="status" data-testid="call-notice" hidden></div>
+
+    <div class="grid">
+      <div class="card call-area">
+        <div id="idle" data-testid="idle-panel">
+          <h2 id="idleTitle">You're not ready</h2>
+          <p class="dim" id="idleText">Set your status to Available to start receiving calls.</p>
+        </div>
+
+        <div id="incoming" class="incoming" data-testid="incoming-call" hidden>
+          <div class="ring" aria-hidden="true"></div>
+          <p class="dim">Incoming call</p>
+          <h2 data-testid="incoming-caller" id="incomingCaller"></h2>
+          <p class="dim">Rings for <span data-testid="ring-countdown" id="ringCountdown"></span> s</p>
+          <div class="actions">
+            <button class="btn ok" id="answerBtn" data-testid="answer-call">Answer</button>
+            <button class="btn danger" id="declineBtn" data-testid="decline-call">Decline</button>
+          </div>
+        </div>
+
+        <div id="active" class="active" data-testid="active-call" hidden>
+          <p class="dim">On call with</p>
+          <h2 data-testid="active-caller" id="activeCaller"></h2>
+          <p class="timer" data-testid="call-timer" id="callTimer">00:00</p>
+          <div class="mic">
+            <span id="micIndicator" data-testid="mic-indicator">Microphone live</span>
+            <meter id="micLevel" data-testid="mic-level" min="0" max="1" value="0"></meter>
+          </div>
+          <div class="actions">
+            <button class="btn" id="muteBtn" data-testid="mute-toggle" aria-pressed="false">Mute</button>
+            <button class="btn danger" id="hangupBtn" data-testid="hangup-call">Hang up</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Recent calls</h2>
+        <table class="log" data-testid="call-log">
+          <thead><tr><th>Time</th><th>Caller</th><th>Agent</th><th>Result</th><th>Duration</th></tr></thead>
+          <tbody id="logBody"></tbody>
+        </table>
+        <p id="logEmpty" class="dim">No calls yet.</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script src="/voice.js"></script>
+<script src="/app.js"></script>
+</body>
+</html>
