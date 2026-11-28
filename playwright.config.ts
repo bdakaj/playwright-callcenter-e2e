@@ -30,6 +30,8 @@ export default defineConfig({
         ...devices["Desktop Chrome"],
         // A fake microphone (a test tone) and no permission prompt: what a softphone needs in CI.
         launchOptions: {
+          // SLOWMO=500 npm run test:headed slows every action down so you can follow along.
+          slowMo: Number(process.env.SLOWMO || 0),
           args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream", "--autoplay-policy=no-user-gesture-required"],
         },
       },
