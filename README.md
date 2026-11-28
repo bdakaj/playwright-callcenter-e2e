@@ -4,7 +4,7 @@ A small inbound call center (agents, a call queue, ring timeouts, voicemail) and
 
 > **Portfolio project.** In my day job I test a browser-based call-center console for a client, including real inbound calls placed through Twilio and answered in the browser. That code is private, so I built this app to show the same testing approach in the open. Everything here is fictional.
 
-![Agent on a call](docs/agent-on-call.png)
+![Active call panel: customer, participants, queue and controls](docs/active-call-panel.png)
 
 ## Run it
 
@@ -13,7 +13,7 @@ Requires Node 20+.
 ```bash
 npm install
 npx playwright install chromium
-npm test                 # starts the app and runs the suite (about 25 s)
+npm test                 # starts the app and runs the suite (about 30 s)
 npm run test:headed      # watch the agents take calls
 SLOWMO=500 npm run test:headed   # the same, slowed down to follow each step
 npm start                # just the app → http://localhost:4500
@@ -25,11 +25,12 @@ Open the app in two browser windows to be two agents, and place calls with `curl
 
 | Spec | Scenarios |
 |---|---|
+| `active-call.spec.ts` | The incoming call shows the customer's name and the queue. After answering: direction, queue, timer, the **customer card** from the directory, **both participants** (caller and agent) with live status, the queue wait time and call ID, all checked against the call record. **Hold puts the caller on hold, mute marks the agent as muted**, and both together. An unknown number shows as an unknown caller. |
 | `incoming-call.spec.ts` | Ring → answer → timer → **live audio from the microphone** → mute/unmute → hang up → call log. Caller hangs up mid-call. Caller hangs up while ringing. |
-| `routing.spec.ts` | Longest-available agent gets the call. **Decline → next agent** (two agents in one test). **Ring timeout → agent set to Not ready → next agent.** Not-ready agents are skipped and the call waits. Voicemail when everyone declines. Voicemail after the queue timeout. |
+| `routing.spec.ts` | **Calls go only to agents in their task queue** (Billing vs Orders & Returns). Longest-available agent gets the call. **Decline → next agent** (two agents in one test). **Ring timeout → agent set to Not ready → next agent.** Not-ready agents are skipped and the call waits. Voicemail when everyone declines. Voicemail after the queue timeout. |
 | `agent-console.spec.ts` | **Blocked microphone** keeps the agent Not ready (UI and server agree). Status locked during a call. A ringing call **survives a page reload**. Signing out removes the agent from routing. The call log updates live for other agents. |
 
-14 tests, run one at a time against one server and reset before each test. They pass consistently (`--repeat-each=3`: 42/42).
+18 tests, run one at a time against one server and reset before each test. They pass consistently (`--repeat-each=3`: 54/54).
 
 ## Screenshots
 
@@ -41,7 +42,7 @@ Open the app in two browser windows to be two agents, and place calls with `curl
 |---|---|
 | ![Incoming call with Answer and Decline](docs/incoming-call.png) | ![Microphone blocked: the agent stays Not ready](docs/blocked-microphone.png) |
 
-**Playwright HTML report:** 14 passed, 0 flaky.
+**Playwright HTML report:** 18 passed, 0 flaky.
 
 ![Playwright HTML report](docs/playwright-report.png)
 
@@ -59,7 +60,8 @@ Open the app in two browser windows to be two agents, and place calls with `curl
 ## The app
 
 - `app/server.js`: zero-dependency Node server with a REST API and Server-Sent Events for live updates
-- `app/routing.js`: routing rules (longest-available agent, decline → next, ring timeout → Not ready, voicemail)
+- `app/routing.js`: routing rules (task queues, longest-available agent, decline → next, ring timeout → Not ready, voicemail), plus hold and mute
+- `app/directory.js`: the fictional customer directory and task queues
 - `app/public/`: the agent console (vanilla JS); `voice.js` handles the microphone side of a call
 - `/test/*` endpoints act as the phone network in simulated mode: place a call, hang up as the caller, read a call, reset
 

@@ -4,17 +4,18 @@
  * Call routing: agents, the inbound queue, offers, ring timeouts and voicemail.
  *
  * Rules
- *  - A call is offered to one Available agent at a time: the one who has been
- *    Available longest.
+ *  - A call waits in a task queue and is offered only to agents in that queue,
+ *    one Available agent at a time: the one who has been Available longest.
  *  - Declined → offered to the next agent. Not answered within the ring
  *    timeout → that agent is set to Not ready and the call moves on.
- *  - Voicemail when every signed-in agent has declined or missed the call, or
+ *  - Voicemail when every signed-in agent of the queue has declined or missed the call, or
  *    when it has waited longer than the queue timeout.
  *  - With nobody signed in, a call waits (up to the queue timeout) for someone.
  */
 
 const { EventEmitter } = require("node:events");
 const { randomUUID } = require("node:crypto");
+const { QUEUES, lookup } = require("./directory");
 
 const SETTABLE = new Set(["available", "not-ready", "offline"]);
 
@@ -39,15 +40,38 @@ function createRouter({ ringTimeoutMs, queueTimeoutMs, agents: seed }) {
     bus.emit("broadcast", { type: "calls-changed" });
   }
 
-  const publicAgent = ({ id, name, status }) => ({ id, name, status });
+  const publicAgent = ({ id, name, status, queues }) => ({ id, name, status, queues });
+  const queueName = (id) => QUEUES.find((q) => q.id === id)?.name || id;
+
+  /** Who is on the call right now: the caller, and the agent once answered. */
+  function participants(c) {
+    if (c.status !== "in-progress") return [];
+    const a = agents.get(c.agentId);
+    return [
+      {
+        role: "caller",
+        name: c.customer?.name || "Unknown caller",
+        number: c.from,
+        status: c.onHold ? "on-hold" : "connected",
+      },
+      { role: "agent", id: a.id, name: a.name, status: c.muted ? "muted" : "connected" },
+    ];
+  }
+
   const publicCall = (c) => ({
     id: c.id,
     from: c.from,
+    direction: "inbound",
+    queue: c.queue,
+    queueName: queueName(c.queue),
+    customer: c.customer,
     status: c.status,
     agentId: c.agentId,
     offeredTo: c.offeredTo,
     skipped: [...c.skipped],
     muted: c.muted,
+    onHold: c.onHold,
+    participants: participants(c),
     endReason: c.endReason,
     createdAt: c.createdAt,
     answeredAt: c.answeredAt,
@@ -87,7 +111,7 @@ function createRouter({ ringTimeoutMs, queueTimeoutMs, agents: seed }) {
   function dispatch() {
     const queued = [...calls.values()].filter((c) => c.status === "queued").sort((a, b) => a.createdAt - b.createdAt);
     for (const c of queued) {
-      const online = [...agents.values()].filter((a) => a.online && a.status !== "offline");
+      const online = [...agents.values()].filter((a) => a.online && a.status !== "offline" && a.queues.includes(c.queue));
       const remaining = online.filter((a) => !c.skipped.has(a.id));
       if (online.length && !remaining.length) {
         toVoicemail(c, "no-agent-answered");
@@ -209,11 +233,17 @@ function createRouter({ ringTimeoutMs, queueTimeoutMs, agents: seed }) {
       return publicAgent(a);
     },
 
+    queues: () => QUEUES,
+
     /** A call arrives from the carrier (or the test API in simulated mode). */
-    inbound(from) {
+    inbound(from, queue = "orders") {
+      if (!QUEUES.some((q) => q.id === queue)) throw fail(400, `Unknown queue ${queue}`);
       const c = {
         id: randomUUID().slice(0, 8),
         from,
+        queue,
+        customer: lookup(from),
+        onHold: false,
         status: "queued",
         agentId: null,
         offeredTo: null,
@@ -287,6 +317,15 @@ function createRouter({ ringTimeoutMs, queueTimeoutMs, agents: seed }) {
       if (c.status !== "in-progress" || c.agentId !== agentId) throw fail(409, "You are not on this call");
       c.muted = muted;
       bus.emit("agent", agentId, { type: "call-updated", call: publicCall(c) });
+      return publicCall(c);
+    },
+
+    setHold(callId, agentId, onHold) {
+      const c = call(callId);
+      if (c.status !== "in-progress" || c.agentId !== agentId) throw fail(409, "You are not on this call");
+      c.onHold = onHold;
+      bus.emit("agent", agentId, { type: "call-updated", call: publicCall(c) });
+      callsChanged();
       return publicCall(c);
     },
   };

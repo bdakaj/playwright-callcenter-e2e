@@ -19,6 +19,16 @@ export class AgentPage {
   readonly micError: Locator;
   readonly notice: Locator;
   readonly muteButton: Locator;
+  readonly holdButton: Locator;
+  readonly incomingName: Locator;
+  readonly incomingQueue: Locator;
+  readonly callQueue: Locator;
+  readonly callDirection: Locator;
+  readonly callWaitTime: Locator;
+  readonly callId: Locator;
+  readonly customer: Locator;
+  readonly customerName: Locator;
+  readonly participants: Locator;
 
   constructor(readonly page: Page, readonly id: AgentId) {
     this.status = page.getByTestId("agent-status");
@@ -35,6 +45,16 @@ export class AgentPage {
     this.micError = page.getByTestId("mic-error");
     this.notice = page.getByTestId("call-notice");
     this.muteButton = page.getByTestId("mute-toggle");
+    this.holdButton = page.getByTestId("hold-toggle");
+    this.incomingName = page.getByTestId("incoming-name");
+    this.incomingQueue = page.getByTestId("incoming-queue");
+    this.callQueue = page.getByTestId("call-queue");
+    this.callDirection = page.getByTestId("call-direction");
+    this.callWaitTime = page.getByTestId("call-wait-time");
+    this.callId = page.getByTestId("call-id");
+    this.customer = page.getByTestId("call-customer");
+    this.customerName = page.getByTestId("customer-name");
+    this.participants = page.getByTestId("participant-row");
   }
 
   async signIn() {
@@ -78,6 +98,17 @@ export class AgentPage {
   /** The fake microphone plays a tone, so live audio shows up as a level above zero. */
   micLevelValue() {
     return this.micLevel.evaluate((m: HTMLMeterElement) => m.value);
+  }
+
+  /** A row in the active call's participant list. */
+  participant(role: "caller" | "agent") {
+    const row = this.page.locator(`[data-testid="participant-row"][data-role="${role}"]`);
+    return {
+      row,
+      name: row.getByTestId("participant-name"),
+      role: row.getByTestId("participant-role"),
+      status: row.getByTestId("participant-status"),
+    };
   }
 
   logRow(callId: string) {

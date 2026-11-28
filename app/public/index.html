@@ -44,8 +44,9 @@
 
         <div id="incoming" class="incoming" data-testid="incoming-call" hidden>
           <div class="ring" aria-hidden="true"></div>
-          <p class="dim">Incoming call</p>
-          <h2 data-testid="incoming-caller" id="incomingCaller"></h2>
+          <p class="dim">Incoming call · <span data-testid="incoming-queue" id="incomingQueue"></span></p>
+          <h2 data-testid="incoming-name" id="incomingName"></h2>
+          <p class="number" data-testid="incoming-caller" id="incomingCaller"></p>
           <p class="dim">Rings for <span data-testid="ring-countdown" id="ringCountdown"></span> s</p>
           <div class="actions">
             <button class="btn ok" id="answerBtn" data-testid="answer-call">Answer</button>
@@ -54,15 +55,36 @@
         </div>
 
         <div id="active" class="active" data-testid="active-call" hidden>
-          <p class="dim">On call with</p>
-          <h2 data-testid="active-caller" id="activeCaller"></h2>
-          <p class="timer" data-testid="call-timer" id="callTimer">00:00</p>
+          <div class="active-head">
+            <span class="chip" data-testid="call-direction">Inbound</span>
+            <span class="chip queue" data-testid="call-queue" id="callQueue"></span>
+            <span class="timer" data-testid="call-timer" id="callTimer">00:00</span>
+          </div>
+
+          <section class="block" data-testid="call-customer" id="customer">
+            <h3 data-testid="customer-name" id="customerName"></h3>
+            <p class="number" data-testid="active-caller" id="activeCaller"></p>
+            <dl id="customerDetails" class="details"></dl>
+            <p class="dim" id="customerUnknown" data-testid="customer-unknown" hidden>No customer record for this number.</p>
+          </section>
+
+          <section class="block">
+            <h3>Participants</h3>
+            <ul class="participants" data-testid="participants" id="participants"></ul>
+          </section>
+
+          <dl class="details context" data-testid="call-context">
+            <dt>Waited in queue</dt><dd data-testid="call-wait-time" id="callWait"></dd>
+            <dt>Call ID</dt><dd data-testid="call-id" id="callId"></dd>
+          </dl>
+
           <div class="mic">
             <span id="micIndicator" data-testid="mic-indicator">Microphone live</span>
             <meter id="micLevel" data-testid="mic-level" min="0" max="1" value="0"></meter>
           </div>
           <div class="actions">
             <button class="btn" id="muteBtn" data-testid="mute-toggle" aria-pressed="false">Mute</button>
+            <button class="btn" id="holdBtn" data-testid="hold-toggle" aria-pressed="false">Hold</button>
             <button class="btn danger" id="hangupBtn" data-testid="hangup-call">Hang up</button>
           </div>
         </div>
@@ -71,7 +93,7 @@
       <div class="card">
         <h2>Recent calls</h2>
         <table class="log" data-testid="call-log">
-          <thead><tr><th>Time</th><th>Caller</th><th>Agent</th><th>Result</th><th>Duration</th></tr></thead>
+          <thead><tr><th>Time</th><th>Caller</th><th>Queue</th><th>Agent</th><th>Result</th><th>Duration</th></tr></thead>
           <tbody id="logBody"></tbody>
         </table>
         <p id="logEmpty" class="dim">No calls yet.</p>

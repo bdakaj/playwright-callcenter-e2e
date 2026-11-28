@@ -15,6 +15,24 @@ test.describe("Call routing", () => {
     expect((await call.record()).offeredTo).toBe("ben");
   });
 
+  test("a call is offered only to agents in its task queue", async ({ signIn, caller }) => {
+    // Ben handles Orders & Returns only; Cleo handles Billing only.
+    const ben = await signIn("ben");
+    const cleo = await signIn("cleo");
+    await ben.goAvailable();
+    await cleo.goAvailable();
+
+    const billing = await caller.dial({ queue: "billing" });
+    await cleo.expectRinging(billing.from);
+    await expect(cleo.incomingQueue).toHaveText("Billing");
+    await expect(ben.incoming).toBeHidden();
+    expect((await billing.record()).offeredTo).toBe("cleo");
+
+    const orders = await caller.dial({ queue: "orders" });
+    await ben.expectRinging(orders.from);
+    await expect(ben.incomingQueue).toHaveText("Orders & Returns");
+  });
+
   test("a declined call goes to the next available agent", async ({ signIn, caller }) => {
     const ana = await signIn("ana");
     const ben = await signIn("ben");

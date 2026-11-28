@@ -1,20 +1,43 @@
 import { APIRequestContext, expect } from "@playwright/test";
 
 export type CallStatus = "queued" | "ringing" | "in-progress" | "completed" | "voicemail" | "abandoned";
+export type QueueId = "orders" | "billing";
+
+export interface Participant {
+  role: "caller" | "agent";
+  id?: string;
+  name: string;
+  number?: string;
+  status: "connected" | "muted" | "on-hold";
+}
 
 export interface CallRecord {
   id: string;
   from: string;
+  queue: QueueId;
+  queueName: string;
+  customer: { id: string; name: string; tier: string } | null;
   status: CallStatus;
   agentId: string | null;
   offeredTo: string | null;
   muted: boolean;
+  onHold: boolean;
+  participants: Participant[];
   endReason: string | null;
+  createdAt: number;
+  answeredAt: number | null;
+}
+
+export interface DialOptions {
+  /** Caller ID; defaults to a fresh number that is not in the customer directory. */
+  from?: string;
+  /** Task queue the call enters; defaults to "orders". */
+  queue?: QueueId;
 }
 
 /** The far end of a call. Tests only talk to this interface, so a real Twilio caller can replace the simulated one. */
 export interface Caller {
-  dial(from?: string): Promise<CallHandle>;
+  dial(options?: DialOptions): Promise<CallHandle>;
 }
 
 export interface CallHandle {
@@ -33,8 +56,8 @@ export const testNumber = () => `+1555010${String(++sequence % 10_000).padStart(
 export class SimulatedCaller implements Caller {
   constructor(private readonly request: APIRequestContext) {}
 
-  async dial(from = testNumber()): Promise<CallHandle> {
-    const res = await this.request.post("/test/calls", { data: { from } });
+  async dial({ from = testNumber(), queue }: DialOptions = {}): Promise<CallHandle> {
+    const res = await this.request.post("/test/calls", { data: { from, queue } });
     expect(res.status(), await res.text()).toBe(201);
     const { call } = (await res.json()) as { call: CallRecord };
     const request = this.request;

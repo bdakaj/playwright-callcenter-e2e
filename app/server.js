@@ -30,9 +30,9 @@ const router = createRouter({
   ringTimeoutMs: Number(process.env.RING_TIMEOUT_MS || 15_000),
   queueTimeoutMs: Number(process.env.QUEUE_TIMEOUT_MS || 30_000),
   agents: [
-    { id: "ana", name: "Ana Petrova" },
-    { id: "ben", name: "Ben Okafor" },
-    { id: "cleo", name: "Cleo Martin" },
+    { id: "ana", name: "Ana Petrova", queues: ["orders", "billing"] },
+    { id: "ben", name: "Ben Okafor", queues: ["orders"] },
+    { id: "cleo", name: "Cleo Martin", queues: ["billing"] },
   ],
 });
 
@@ -131,6 +131,7 @@ const server = http.createServer(async (req, res) => {
     }
     if (req.method === "GET" && p === "/api/agents") return send(res, 200, { agents: router.agents() });
     if (req.method === "GET" && p === "/api/calls") return send(res, 200, { calls: router.calls() });
+    if (req.method === "GET" && p === "/api/queues") return send(res, 200, { queues: router.queues() });
 
     if ((m = route("GET", /^\/api\/agents\/([\w-]+)\/events$/))) return openStream(req, res, m[1]);
 
@@ -139,13 +140,14 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { agent: router.setStatus(m[1], status) });
     }
 
-    if ((m = route("POST", /^\/api\/calls\/([\w-]+)\/(answer|decline|hangup|mute)$/))) {
+    if ((m = route("POST", /^\/api\/calls\/([\w-]+)\/(answer|decline|hangup|mute|hold)$/))) {
       const body = await readJson(req);
       const [, callId, action] = m;
       const call =
         action === "answer" ? router.answer(callId, body.agent)
         : action === "decline" ? router.decline(callId, body.agent)
         : action === "hangup" ? router.agentHangup(callId, body.agent)
+        : action === "hold" ? router.setHold(callId, body.agent, !!body.onHold)
         : router.setMuted(callId, body.agent, !!body.muted);
       return send(res, 200, { call });
     }
@@ -157,8 +159,8 @@ const server = http.createServer(async (req, res) => {
         return send(res, 200, { ok: true });
       }
       if (req.method === "POST" && p === "/test/calls") {
-        const { from } = await readJson(req);
-        return send(res, 201, { call: router.inbound(String(from || "+15550000000")) });
+        const { from, queue } = await readJson(req);
+        return send(res, 201, { call: router.inbound(String(from || "+15550000000"), queue || undefined) });
       }
       if ((m = route("GET", /^\/test\/calls\/([\w-]+)$/))) return send(res, 200, { call: router.call(m[1]) });
       if ((m = route("POST", /^\/test\/calls\/([\w-]+)\/hangup$/))) {
