@@ -1,5 +1,5 @@
 {
-  "name": "acme-callcenter",
+  "name": "playwright-callcenter-e2e",
   "version": "0.1.0",
   "private": true,
   "description": "A small inbound call center (simulated or Twilio telephony) with a Playwright + TypeScript E2E suite.",
