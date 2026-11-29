@@ -126,6 +126,10 @@ const server = http.createServer(async (req, res) => {
   let m;
 
   try {
+    if (req.method === "GET" && p === "/api/openapi.yaml") {
+      res.writeHead(200, { "Content-Type": "application/yaml; charset=utf-8" });
+      return fs.createReadStream(path.join(__dirname, "..", "openapi.yaml")).pipe(res);
+    }
     if (req.method === "GET" && p === "/api/config") {
       return send(res, 200, { mode: MODE, ringTimeoutMs: router.ringTimeoutMs });
     }

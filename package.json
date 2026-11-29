@@ -10,10 +10,12 @@
     "test:headed": "playwright test --headed",
     "test:ui": "playwright test --ui",
     "report": "playwright show-report",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "lint:api": "redocly lint openapi.yaml"
   },
   "devDependencies": {
     "@playwright/test": "1.60.0",
+    "@redocly/cli": "^2.84.0",
     "@types/node": "^22.10.0",
     "typescript": "~5.6.3"
   },

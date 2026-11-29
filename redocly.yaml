@@ -1,0 +1,10 @@
+extends:
+  - recommended
+rules:
+  # A local demo app: no authentication, by design.
+  security-defined: off
+  # The read-only endpoints and /test/reset never return a 4xx; the spec describes
+  # what the code actually does instead of inventing error responses.
+  operation-4xx-response: off
+  # The only server is the local app on localhost.
+  no-server-example.com: off

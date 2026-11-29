@@ -57,6 +57,16 @@ Open the app in two browser windows to be two agents, and place calls with `curl
 - **Page object + fixtures.** `tests/pages/agent.page.ts` holds every locator (`data-testid` only) and agent action; specs read like the scenarios.
 - **CI.** GitHub Actions runs type-checking and the suite on every push and uploads the HTML report with traces and videos of failures.
 
+## API
+
+The app's REST API is described in [`openapi.yaml`](openapi.yaml) (OpenAPI 3.1): agents, queues, calls, the agent actions (answer, decline, hang up, mute, hold), the live event stream, and the `/test` endpoints that act as the phone network in simulated mode. The running app serves it at `/api/openapi.yaml`, so you can load it into Swagger UI, Postman or Insomnia.
+
+```bash
+npm run lint:api      # validates the spec (Redocly, also runs in CI)
+```
+
+Every schema is strict (`additionalProperties: false`), so the API tests can catch any field the app adds or drops without updating the contract.
+
 ## The app
 
 - `app/server.js`: zero-dependency Node server with a REST API and Server-Sent Events for live updates

@@ -1,0 +1,492 @@
+openapi: 3.1.0
+info:
+  title: Acme Call Center API
+  version: 0.2.0
+  summary: Agents, task queues and inbound calls for the Acme Call Center demo app.
+  description: |
+    The REST API behind the agent console. Live updates for one agent are pushed over
+    Server-Sent Events (`/api/agents/{agentId}/events`).
+
+    The `/test` endpoints exist only with simulated telephony (`TELEPHONY=simulated`,
+    the default). They stand in for the phone network: they place calls, hang up as the
+    caller and reset the app between tests.
+  license:
+    name: MIT
+    identifier: MIT
+servers:
+  - url: http://localhost:4500
+    description: Local app (npm start)
+tags:
+  - name: Console
+    description: Read-only data for the agent console
+  - name: Agents
+    description: Agent status and live events
+  - name: Calls
+    description: Actions an agent takes on a call
+  - name: Test
+    description: Simulated phone network (simulated telephony only)
+
+paths:
+  /api/config:
+    get:
+      tags: [Console]
+      operationId: getConfig
+      summary: Telephony mode and ring timeout
+      responses:
+        "200":
+          description: Current configuration
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [mode, ringTimeoutMs]
+                additionalProperties: false
+                properties:
+                  mode:
+                    type: string
+                    enum: [simulated, twilio]
+                  ringTimeoutMs:
+                    type: integer
+                    minimum: 1
+                    description: How long a call rings for one agent before it moves on
+
+  /api/agents:
+    get:
+      tags: [Console]
+      operationId: listAgents
+      summary: All agents with their current status
+      responses:
+        "200":
+          description: Agents
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [agents]
+                additionalProperties: false
+                properties:
+                  agents:
+                    type: array
+                    items: { $ref: "#/components/schemas/Agent" }
+
+  /api/queues:
+    get:
+      tags: [Console]
+      operationId: listQueues
+      summary: Task queues
+      responses:
+        "200":
+          description: Queues
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [queues]
+                additionalProperties: false
+                properties:
+                  queues:
+                    type: array
+                    items: { $ref: "#/components/schemas/Queue" }
+
+  /api/calls:
+    get:
+      tags: [Console]
+      operationId: listCalls
+      summary: Call log, newest first
+      responses:
+        "200":
+          description: Calls
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [calls]
+                additionalProperties: false
+                properties:
+                  calls:
+                    type: array
+                    items: { $ref: "#/components/schemas/Call" }
+
+  /api/agents/{agentId}/status:
+    post:
+      tags: [Agents]
+      operationId: setAgentStatus
+      summary: Change an agent's status
+      description: Not allowed while the agent has a call ringing or connected.
+      parameters:
+        - $ref: "#/components/parameters/AgentId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status:
+                  type: string
+                  enum: [available, not-ready, offline]
+      responses:
+        "200":
+          description: The agent after the change
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [agent]
+                additionalProperties: false
+                properties:
+                  agent: { $ref: "#/components/schemas/Agent" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /api/agents/{agentId}/events:
+    get:
+      tags: [Agents]
+      operationId: streamAgentEvents
+      summary: Live events for one agent (Server-Sent Events)
+      description: |
+        Opening the stream signs the agent in (offline → not-ready). The first event is a
+        `snapshot`; after that the server sends `status`, `call-offered`, `call-cancelled`,
+        `call-connected`, `call-updated`, `call-ended`, `calls-changed` and
+        `agents-changed`. Each `data:` line is one JSON object with a `type` field.
+        When the last stream for an agent closes, the agent goes offline after 1.5 s.
+      parameters:
+        - $ref: "#/components/parameters/AgentId"
+      responses:
+        "200":
+          description: An open event stream
+          content:
+            text/event-stream:
+              schema:
+                type: string
+              example: |
+                retry: 1000
+
+                data: {"type":"snapshot","agent":{"id":"ana","name":"Ana Petrova","status":"not-ready","queues":["orders","billing"]},"call":null,"ringTimeoutMs":15000}
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /api/calls/{callId}/answer:
+    post:
+      tags: [Calls]
+      operationId: answerCall
+      summary: Answer a call that is ringing for this agent
+      parameters:
+        - $ref: "#/components/parameters/CallId"
+      requestBody: { $ref: "#/components/requestBodies/AgentAction" }
+      responses:
+        "200": { $ref: "#/components/responses/CallResult" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /api/calls/{callId}/decline:
+    post:
+      tags: [Calls]
+      operationId: declineCall
+      summary: Decline a ringing call; it is offered to the next agent in the queue
+      parameters:
+        - $ref: "#/components/parameters/CallId"
+      requestBody: { $ref: "#/components/requestBodies/AgentAction" }
+      responses:
+        "200": { $ref: "#/components/responses/CallResult" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /api/calls/{callId}/hangup:
+    post:
+      tags: [Calls]
+      operationId: hangUpCall
+      summary: End a connected call as the agent
+      parameters:
+        - $ref: "#/components/parameters/CallId"
+      requestBody: { $ref: "#/components/requestBodies/AgentAction" }
+      responses:
+        "200": { $ref: "#/components/responses/CallResult" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /api/calls/{callId}/mute:
+    post:
+      tags: [Calls]
+      operationId: muteCall
+      summary: Mute or unmute the agent on a connected call
+      parameters:
+        - $ref: "#/components/parameters/CallId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [agent, muted]
+              properties:
+                agent: { $ref: "#/components/schemas/AgentId" }
+                muted: { type: boolean }
+      responses:
+        "200": { $ref: "#/components/responses/CallResult" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /api/calls/{callId}/hold:
+    post:
+      tags: [Calls]
+      operationId: holdCall
+      summary: Put the caller on hold, or resume
+      parameters:
+        - $ref: "#/components/parameters/CallId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [agent, onHold]
+              properties:
+                agent: { $ref: "#/components/schemas/AgentId" }
+                onHold: { type: boolean }
+      responses:
+        "200": { $ref: "#/components/responses/CallResult" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /test/reset:
+    post:
+      tags: [Test]
+      operationId: resetApp
+      summary: Clear all calls and set every agent back to not-ready or offline
+      responses:
+        "200":
+          description: Reset done
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok]
+                additionalProperties: false
+                properties:
+                  ok: { type: boolean, const: true }
+
+  /test/calls:
+    post:
+      tags: [Test]
+      operationId: placeCall
+      summary: Place an inbound call, as the phone network would
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                from:
+                  $ref: "#/components/schemas/PhoneNumber"
+                queue:
+                  $ref: "#/components/schemas/QueueId"
+      responses:
+        "201":
+          description: The new call, already queued or ringing
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [call]
+                additionalProperties: false
+                properties:
+                  call: { $ref: "#/components/schemas/Call" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+
+  /test/calls/{callId}:
+    get:
+      tags: [Test]
+      operationId: getCall
+      summary: Read one call
+      parameters:
+        - $ref: "#/components/parameters/CallId"
+      responses:
+        "200": { $ref: "#/components/responses/CallResult" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /test/calls/{callId}/hangup:
+    post:
+      tags: [Test]
+      operationId: callerHangUp
+      summary: Hang up as the caller (while queued, ringing or connected)
+      parameters:
+        - $ref: "#/components/parameters/CallId"
+      responses:
+        "200": { $ref: "#/components/responses/CallResult" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+components:
+  parameters:
+    AgentId:
+      name: agentId
+      in: path
+      required: true
+      schema: { $ref: "#/components/schemas/AgentId" }
+    CallId:
+      name: callId
+      in: path
+      required: true
+      schema: { $ref: "#/components/schemas/CallId" }
+
+  requestBodies:
+    AgentAction:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [agent]
+            properties:
+              agent: { $ref: "#/components/schemas/AgentId" }
+
+  responses:
+    CallResult:
+      description: The call after the action
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [call]
+            additionalProperties: false
+            properties:
+              call: { $ref: "#/components/schemas/Call" }
+    BadRequest:
+      description: Invalid input
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    NotFound:
+      description: Unknown agent or call
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Conflict:
+      description: The action doesn't fit the call or agent's current state
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+
+  schemas:
+    AgentId:
+      type: string
+      pattern: "^[\\w-]+$"
+      examples: [ana]
+    CallId:
+      type: string
+      pattern: "^[\\w-]+$"
+      examples: [dd063e20]
+    QueueId:
+      type: string
+      enum: [orders, billing]
+    PhoneNumber:
+      type: string
+      description: E.164 number
+      pattern: "^\\+[1-9]\\d{6,14}$"
+      examples: ["+15550104412"]
+    Timestamp:
+      type: integer
+      description: Milliseconds since the Unix epoch
+
+    Agent:
+      type: object
+      required: [id, name, status, queues]
+      additionalProperties: false
+      properties:
+        id: { $ref: "#/components/schemas/AgentId" }
+        name: { type: string }
+        status:
+          type: string
+          enum: [offline, not-ready, available, ringing, on-call]
+        queues:
+          type: array
+          items: { $ref: "#/components/schemas/QueueId" }
+
+    Queue:
+      type: object
+      required: [id, name]
+      additionalProperties: false
+      properties:
+        id: { $ref: "#/components/schemas/QueueId" }
+        name: { type: string }
+
+    Customer:
+      type: object
+      required: [id, name, tier, customerSince, openOrders]
+      additionalProperties: false
+      properties:
+        id: { type: string, examples: [C-1042] }
+        name: { type: string }
+        tier: { type: string, enum: [Standard, Gold, Platinum] }
+        customerSince: { type: string, pattern: "^\\d{4}$" }
+        openOrders: { type: integer, minimum: 0 }
+
+    Participant:
+      type: object
+      required: [role, name, status]
+      additionalProperties: false
+      properties:
+        role: { type: string, enum: [caller, agent] }
+        id: { $ref: "#/components/schemas/AgentId" }
+        name: { type: string }
+        number: { $ref: "#/components/schemas/PhoneNumber" }
+        status: { type: string, enum: [connected, muted, on-hold] }
+
+    Call:
+      type: object
+      required:
+        [id, from, direction, queue, queueName, customer, status, agentId, offeredTo, skipped,
+         muted, onHold, participants, endReason, createdAt, answeredAt, endedAt]
+      additionalProperties: false
+      properties:
+        id: { $ref: "#/components/schemas/CallId" }
+        from: { $ref: "#/components/schemas/PhoneNumber" }
+        direction: { type: string, const: inbound }
+        queue: { $ref: "#/components/schemas/QueueId" }
+        queueName: { type: string }
+        customer:
+          description: Directory match for the caller's number, or null for an unknown caller
+          oneOf:
+            - $ref: "#/components/schemas/Customer"
+            - type: "null"
+        status:
+          type: string
+          enum: [queued, ringing, in-progress, completed, voicemail, abandoned]
+        agentId:
+          description: The agent who answered
+          type: [string, "null"]
+        offeredTo:
+          description: The agent the call is ringing for right now
+          type: [string, "null"]
+        skipped:
+          description: Agents who declined or missed this call
+          type: array
+          items: { $ref: "#/components/schemas/AgentId" }
+        muted: { type: boolean }
+        onHold: { type: boolean }
+        participants:
+          description: Caller and agent while the call is in progress; empty otherwise
+          type: array
+          items: { $ref: "#/components/schemas/Participant" }
+        endReason:
+          type: [string, "null"]
+          enum:
+            [agent-hangup, caller-hangup, agent-disconnected, no-agent-answered, queue-timeout, null]
+        createdAt: { $ref: "#/components/schemas/Timestamp" }
+        answeredAt:
+          oneOf:
+            - $ref: "#/components/schemas/Timestamp"
+            - type: "null"
+        endedAt:
+          oneOf:
+            - $ref: "#/components/schemas/Timestamp"
+            - type: "null"
+
+    Error:
+      type: object
+      required: [error]
+      additionalProperties: false
+      properties:
+        error: { type: string }
