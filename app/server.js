@@ -54,16 +54,18 @@ router.on("broadcast", (event) => {
 });
 
 function openStream(req, res, agentId) {
+  // Sign the agent in before the stream exists: an unknown agent is still a plain
+  // 404, and the sign-in's own status event can't arrive ahead of the snapshot.
+  router.connect(agentId);
   res.writeHead(200, {
     "Content-Type": "text/event-stream; charset=utf-8",
     "Cache-Control": "no-cache",
     Connection: "keep-alive",
   });
   res.write("retry: 1000\n\n");
+  res.write(`data: ${JSON.stringify({ type: "snapshot", ...router.snapshot(agentId) })}\n\n`);
   if (!streams.has(agentId)) streams.set(agentId, new Set());
   streams.get(agentId).add(res);
-  router.connect(agentId);
-  res.write(`data: ${JSON.stringify({ type: "snapshot", ...router.snapshot(agentId) })}\n\n`);
 
   const ping = setInterval(() => res.write(": ping\n\n"), 15_000);
   req.on("close", () => {
