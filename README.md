@@ -13,7 +13,8 @@ Requires Node 20+.
 ```bash
 npm install
 npx playwright install chromium
-npm test                 # starts the app and runs the suite (about 30 s)
+npm test                 # starts the app and runs UI + API tests (about 45 s)
+npm run test:api         # API tests only, no browser (about 12 s)
 npm run test:headed      # watch the agents take calls
 SLOWMO=500 npm run test:headed   # the same, slowed down to follow each step
 npm start                # just the app → http://localhost:4500
@@ -27,10 +28,11 @@ Open the app in two browser windows to be two agents, and place calls with `curl
 |---|---|
 | `active-call.spec.ts` | The incoming call shows the customer's name and the queue. After answering: direction, queue, timer, the **customer card** from the directory, **both participants** (caller and agent) with live status, the queue wait time and call ID, all checked against the call record. **Hold puts the caller on hold, mute marks the agent as muted**, and both together. An unknown number shows as an unknown caller. |
 | `incoming-call.spec.ts` | Ring → answer → timer → **live audio from the microphone** → mute/unmute → hang up → call log. Caller hangs up mid-call. Caller hangs up while ringing. |
+| `api/api.spec.ts` | **Every API operation** with its success and error responses (400 bad input or malformed JSON, 404 unknown agent or call, 409 wrong state), each **validated against `openapi.yaml`**. A full call lifecycle through the API, the event stream's first event, and a final test that **fails if any documented response is never exercised**. |
 | `routing.spec.ts` | **Calls go only to agents in their task queue** (Billing vs Orders & Returns). Longest-available agent gets the call. **Decline → next agent** (two agents in one test). **Ring timeout → agent set to Not ready → next agent.** Not-ready agents are skipped and the call waits. Voicemail when everyone declines. Voicemail after the queue timeout. |
 | `agent-console.spec.ts` | **Blocked microphone** keeps the agent Not ready (UI and server agree). Status locked during a call. A ringing call **survives a page reload**. Signing out removes the agent from routing. The call log updates live for other agents. |
 
-18 tests, run one at a time against one server and reset before each test. They pass consistently (`--repeat-each=3`: 54/54).
+36 tests (18 UI, 18 API), run one at a time against one server and reset before each test. They pass consistently (`--repeat-each=3`: 108/108).
 
 ## Screenshots
 
@@ -65,7 +67,14 @@ The app's REST API is described in [`openapi.yaml`](openapi.yaml) (OpenAPI 3.1):
 npm run lint:api      # validates the spec (Redocly, also runs in CI)
 ```
 
-Every schema is strict (`additionalProperties: false`), so the API tests can catch any field the app adds or drops without updating the contract.
+Every schema is strict (`additionalProperties: false`), so the API tests catch any field the app adds or drops without updating the contract.
+
+**How the API tests use it:** `tests/support/openapi.ts` loads the whole spec into Ajv (JSON Schema 2020-12) and validates each response against the schema documented for its exact operation and status code, so nothing is copied into the tests by hand. Every checked (operation, status) pair is recorded, and the last test lists any documented response that no test reached.
+
+**What the API tests found** while being written:
+- The event stream sent a `status` event before the documented `snapshot`.
+- An unknown agent's event stream sent the 200 stream headers before failing, so the 404 never reached the client.
+- Five call actions return 400 for malformed JSON, which the spec didn't document.
 
 ## The app
 

@@ -11,13 +11,16 @@
     "test:ui": "playwright test --ui",
     "report": "playwright show-report",
     "typecheck": "tsc --noEmit",
-    "lint:api": "redocly lint openapi.yaml"
+    "lint:api": "redocly lint openapi.yaml",
+    "test:api": "playwright test --project=api"
   },
   "devDependencies": {
     "@playwright/test": "1.60.0",
     "@redocly/cli": "^2.84.0",
     "@types/node": "^22.10.0",
-    "typescript": "~5.6.3"
+    "ajv": "^8.20.0",
+    "typescript": "~5.6.3",
+    "yaml": "^2.9.1"
   },
   "engines": {
     "node": ">=20"

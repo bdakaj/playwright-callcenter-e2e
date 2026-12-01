@@ -26,6 +26,7 @@ export interface CallRecord {
   endReason: string | null;
   createdAt: number;
   answeredAt: number | null;
+  endedAt: number | null;
 }
 
 export interface DialOptions {

@@ -9,7 +9,7 @@ const baseURL = process.env.BASE_URL || `http://localhost:${PORT}`;
  * test resets the app (see the `resetApp` fixture).
  */
 export default defineConfig({
-  testDir: "./tests/e2e",
+  testDir: "./tests",
   fullyParallel: false,
   workers: 1,
   forbidOnly: !!process.env.CI,
@@ -25,7 +25,13 @@ export default defineConfig({
   },
   projects: [
     {
+      // API tests: no browser, every response validated against openapi.yaml.
+      name: "api",
+      testMatch: "api/**/*.spec.ts",
+    },
+    {
       name: "chromium",
+      testMatch: "e2e/**/*.spec.ts",
       use: {
         ...devices["Desktop Chrome"],
         // A fake microphone (a test tone) and no permission prompt: what a softphone needs in CI.

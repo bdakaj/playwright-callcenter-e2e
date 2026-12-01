@@ -177,6 +177,7 @@ paths:
       requestBody: { $ref: "#/components/requestBodies/AgentAction" }
       responses:
         "200": { $ref: "#/components/responses/CallResult" }
+        "400": { $ref: "#/components/responses/BadRequest" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
 
@@ -190,6 +191,7 @@ paths:
       requestBody: { $ref: "#/components/requestBodies/AgentAction" }
       responses:
         "200": { $ref: "#/components/responses/CallResult" }
+        "400": { $ref: "#/components/responses/BadRequest" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
 
@@ -203,6 +205,7 @@ paths:
       requestBody: { $ref: "#/components/requestBodies/AgentAction" }
       responses:
         "200": { $ref: "#/components/responses/CallResult" }
+        "400": { $ref: "#/components/responses/BadRequest" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
 
@@ -225,6 +228,7 @@ paths:
                 muted: { type: boolean }
       responses:
         "200": { $ref: "#/components/responses/CallResult" }
+        "400": { $ref: "#/components/responses/BadRequest" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
 
@@ -247,6 +251,7 @@ paths:
                 onHold: { type: boolean }
       responses:
         "200": { $ref: "#/components/responses/CallResult" }
+        "400": { $ref: "#/components/responses/BadRequest" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
 
@@ -354,7 +359,7 @@ components:
             properties:
               call: { $ref: "#/components/schemas/Call" }
     BadRequest:
-      description: Invalid input
+      description: Invalid input, including a body that isn't valid JSON
       content:
         application/json:
           schema: { $ref: "#/components/schemas/Error" }
